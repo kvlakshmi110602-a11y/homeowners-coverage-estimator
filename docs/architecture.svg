@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="300" viewBox="0 0 920 300" role="img" aria-label="Architecture diagram: estimator UI calls the Node.js REST API, which uses the pure lib/home.js core for coverage math, premium steps, and sensitivity">
+  <style>
+    .box{fill:#f6f4ef;stroke:#16130e;stroke-width:1.5;rx:10}
+    .hot{fill:#c8102e;stroke:#16130e;stroke-width:1.5;rx:10}
+    text{font-family:system-ui,sans-serif;font-size:15px;fill:#16130e;text-anchor:middle}
+    .t{font-weight:700}.s{font-size:12.5px;fill:#5b4f4f}.w{fill:#ffffff}.ws{font-size:12.5px;fill:#ffd9de}
+    .arr{stroke:#16130e;stroke-width:2;marker-end:url(#a)}
+  </style>
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#16130e"/></marker></defs>
+  <rect class="box" x="20" y="40" width="200" height="80" rx="10"/>
+  <text class="t" x="120" y="72">Estimator UI</text><text class="s" x="120" y="94">React + TypeScript · accessible demo</text>
+  <rect class="box" x="280" y="40" width="220" height="80" rx="10"/>
+  <text class="t" x="390" y="72">Node.js REST API</text><text class="s" x="390" y="94">POST /api/analyze · /api/scenarios</text>
+  <rect class="hot" x="560" y="40" width="330" height="80" rx="10"/>
+  <text class="t w" x="725" y="72">lib/home.js (pure core)</text><text class="ws" x="725" y="94">rebuild gap · 80% coinsurance · A–F · premium steps</text>
+  <line class="arr" x1="220" y1="80" x2="272" y2="80"/><line class="arr" x1="500" y1="80" x2="552" y2="80"/>
+  <rect class="box" x="560" y="180" width="330" height="80" rx="10"/>
+  <text class="t" x="725" y="212">Sensitivity</text><text class="s" x="725" y="234">full replacement · deductible · liability · wind %</text>
+  <rect class="box" x="280" y="180" width="220" height="80" rx="10"/>
+  <text class="t" x="390" y="212">Validation</text><text class="s" x="390" y="234">400 + per-field errors</text>
+  <rect class="box" x="20" y="180" width="200" height="80" rx="10"/>
+  <text class="t" x="120" y="212">Saved scenarios</text><text class="s" x="120" y="234">in-memory via REST</text>
+  <line class="arr" x1="725" y1="120" x2="725" y2="172"/>
+  <line class="arr" x1="560" y1="220" x2="508" y2="220"/>
+  <line class="arr" x1="280" y1="220" x2="228" y2="220"/>
+</svg>
