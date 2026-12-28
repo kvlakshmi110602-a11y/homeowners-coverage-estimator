@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Homeowners Coverage Estimator</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:920px;padding:0 1rem;line-height:1.55;color:#1a1515}
+ .sub{color:#5b4f4f} form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.9rem 1.2rem;margin:1.4rem 0}
+ label{display:grid;gap:.3rem;font-weight:600;font-size:.92rem} input,select{padding:.55rem .7rem;border:1px solid #b9a9a3;border-radius:8px;font:inherit}
+ label.check{display:flex;align-items:center;gap:.5rem} label.check input{width:1.1rem;height:1.1rem}
+ :focus-visible{outline:3px solid #b3121a;outline-offset:2px}
+ .card{border:1px solid #e3d9d4;border-radius:14px;padding:1.1rem 1.3rem;margin:1rem 0}
+ table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:.45rem .6rem;border-bottom:1px solid #e3d9d4}
+ td:not(:first-child),th:not(:first-child){text-align:right} .warn{background:#fbe4e1;border-radius:8px;padding:.6rem .9rem}
+ .neg{color:#146c2e}.pos{color:#b3121a}
+</style></head><body><main>
+<h1>Homeowners Coverage Estimator</h1>
+<p class="sub">Is your dwelling limit enough to rebuild? See the rebuild-cost gap, the 80% coinsurance penalty on partial claims, recommended Coverages A–F, and exactly how each factor builds the sample premium. Illustrative sample model only — not a quote from any insurer and not insurance advice.</p>
+<form id="plan" aria-label="Home and coverage inputs"></form>
+<p id="error" role="alert" hidden></p>
+<section id="results" aria-live="polite" aria-label="Coverage estimate results"></section>
+</main><script>
+const SELECTS=[
+ ["constructionType","Construction",[["frame","Frame"],["masonry","Masonry"],["fire-resistive","Fire-resistive"]]],
+ ["deductibleCents","Deductible",[[50000,"$500"],[100000,"$1,000"],[250000,"$2,500"],[500000,"$5,000"]]],
+ ["liabilityLimitCents","Liability limit",[[10000000,"$100,000"],[30000000,"$300,000"],[50000000,"$500,000"],[100000000,"$1,000,000"]]],
+ ["windDeductiblePct","Wind deductible (% of dwelling limit)",[[0,"None (flat deductible)"],[1,"1%"],[2,"2%"],[5,"5%"]]]];
+const NUMBERS=[["squareFeet","Living area (sq ft)",1],["rebuildCostPerSqftCents","Rebuild cost per sq ft ($)",1],
+ ["currentDwellingLimitCents","Current dwelling limit ($)",100],["personalPropertyValueCents","Belongings value ($)",100],
+ ["assetsToProtectCents","Assets to protect ($)",100],["emergencyFundCents","Emergency fund ($)",100],
+ ["monthlyRentCents","Rent while rebuilding ($/mo)",100],["roofAgeYears","Roof age (years)",1],
+ ["claimsLast5Years","Claims in last 5 years",1],["distanceToFireStationMiles","Miles to fire station",0.5]];
+const CHECKS=[["hasSecuritySystem","Security system"],["bundleDiscount","Bundle home + auto"],
+ ["replacementCostContents","Replacement-cost contents (off = actual cash value)"]];
+const money=c=>"$"+(c/100).toLocaleString(undefined,{maximumFractionDigits:c%100?2:0});
+const form=document.getElementById("plan"); let defaults={};
+function field(labelText,control){const l=document.createElement("label");l.textContent=labelText;l.append(control);return l;}
+async function init(){
+ defaults=(await (await fetch("/api/defaults")).json()).defaultPlan;
+ for(const [name,label,opts] of SELECTS){const s=document.createElement("select");s.name=name;
+  for(const [v,t] of opts){const o=document.createElement("option");o.value=v;o.textContent=t;s.append(o);}
+  s.value=defaults[name];form.append(field(label,s));}
+ for(const [name,label,step] of NUMBERS){const i=document.createElement("input");
+  i.type="number";i.name=name;i.step=step;i.min=0;
+  i.value=name.endsWith("Cents")?defaults[name]/100:defaults[name];form.append(field(label,i));}
+ for(const [name,label] of CHECKS){const i=document.createElement("input");i.type="checkbox";i.name=name;i.checked=defaults[name];
+  const l=field("",i);l.className="check";l.append(document.createTextNode(label));form.append(l);}
+ form.addEventListener("input",update);update();
+}
+function readPlan(){const p={};
+ for(const [name] of SELECTS){const v=form.elements[name].value;p[name]=isNaN(+v)||name==="constructionType"?v:+v;}
+ for(const [name] of NUMBERS){const v=parseFloat(form.elements[name].value)||0;p[name]=name.endsWith("Cents")?Math.round(v*100):v;}
+ for(const [name] of CHECKS)p[name]=form.elements[name].checked;return p;}
+async function update(){
+ const res=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(readPlan())});
+ const data=await res.json();const err=document.getElementById("error");
+ if(!res.ok){err.hidden=false;err.textContent="Please fix: "+Object.entries(data.fields||{}).map(([k,v])=>k+" "+v).join("; ");return;}
+ err.hidden=true;render(data.analysis,data.sensitivity);
+}
+function table(head,rows){return "<table><thead><tr>"+head.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+
+ rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("")+"</tbody></table>";}
+function render(a,s){
+ const r=a.recommended,i=a.impliedCurrent;
+ const cov=table(["Coverage","Recommended","Current / implied"],[
+  ["A — Dwelling (rebuild)",money(r.dwellingCents),money(a.plan.currentDwellingLimitCents)],
+  ["B — Other structures (10% of A)",money(r.otherStructuresCents),money(i.otherStructuresCents)],
+  ["C — Personal property (50% of A)",money(r.personalPropertyCents),money(i.personalPropertyCents)],
+  ["D — Loss of use (20% of A)",money(r.lossOfUseCents),money(i.lossOfUseCents)],
+  ["E — Liability",money(r.liabilityCents),money(a.plan.liabilityLimitCents)],
+  ["F — Medical payments",money(r.medicalPaymentsCents),"—"]]);
+ const steps=table(["Premium step","Factor","Change","Running"],
+  [["Base ("+money(360)+" per $1,000 of limit)","—","—",money(a.premium.baseCents)]]
+  .concat(a.premium.steps.map(x=>[x.label,"×"+x.factor.toFixed(2),
+   '<span class="'+(x.deltaCents<0?"neg":"pos")+'">'+(x.deltaCents<0?"−":"+")+money(Math.abs(x.deltaCents))+"</span>",money(x.runningCents)])));
+ const sens=table(["What if…","Premium/yr","Change"],[
+  ["Raise dwelling limit to full rebuild cost ("+money(s.fullReplacement.limitCents)+")",money(s.fullReplacement.annualPremiumCents),"+"+money(s.fullReplacement.extraPremiumCents)],
+  ...s.deductibleOptions.map(d=>["Deductible "+money(d.deductibleCents)+(d.affordable?"":" (over emergency fund)"),money(d.annualPremiumCents),(d.deltaVsCurrentCents<0?"−":"+")+money(Math.abs(d.deltaVsCurrentCents))]),
+  ...s.liabilityOptions.map(l=>["Liability "+money(l.liabilityLimitCents),money(l.annualPremiumCents),(l.deltaVsCurrentCents<0?"−":"+")+money(Math.abs(l.deltaVsCurrentCents))]),
+  ...s.windOptions.filter(w=>w.windDeductiblePct>0).map(w=>["Wind deductible "+w.windDeductiblePct+"% = "+money(w.windDeductibleCents),money(w.annualPremiumCents),"−"+money(Math.abs(w.deltaVsCurrentCents))])]);
+ document.getElementById("results").innerHTML=
+  '<div class="card"><h2>Coverage score: '+a.score+'/100 ('+a.status.replace(/-/g," ")+')</h2>'+
+  "<p>Rebuild cost <strong>"+money(a.replacementCostCents)+"</strong> ("+a.plan.squareFeet.toLocaleString()+" sq ft × "+money(a.plan.rebuildCostPerSqftCents)+
+  "/sq ft). Current limit covers <strong>"+Math.round(a.dwellingRatio*100)+"%</strong> — gap <strong>"+money(a.dwellingGapCents)+"</strong>. "+
+  (a.meetsCoinsurance?"Passes the 80% coinsurance rule.":"<strong>Below the 80% coinsurance threshold ("+money(a.coinsuranceThresholdCents)+")</strong> — partial claims are cut proportionally.")+"</p>"+
+  "<p>Total loss pays "+money(a.totalLossPayoutCents)+", leaving "+money(a.totalLossOutOfPocketCents)+" out of pocket. "+
+  "A "+money(a.partialLossExampleCents)+" partial loss pays "+money(a.partialLossPayoutCents)+
+  (a.partialLossPenaltyCents?" (coinsurance penalty "+money(a.partialLossPenaltyCents)+")":"")+". "+
+  "Loss of use covers about "+a.lossOfUseMonths+" months of rent.</p>"+
+  a.warnings.map(w=>'<p class="warn">'+w+"</p>").join("")+"</div>"+
+  '<div class="card"><h2>Recommended coverages A–F</h2>'+cov+"</div>"+
+  '<div class="card"><h2>Sample premium: '+money(a.premium.annualCents)+"/yr ("+money(a.premium.monthlyCents)+"/mo)</h2>"+steps+"</div>"+
+  '<div class="card"><h2>What-if</h2>'+sens+"<p>"+a.disclaimer+"</p></div>";
+}
+init();
+</script></body></html>
